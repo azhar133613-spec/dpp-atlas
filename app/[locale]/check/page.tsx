@@ -5,9 +5,35 @@ import type { Field } from "./fields";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
 type Mark = { status: string; name: string; note: string };
-type Saved = { product: string; marks: Record<number, Mark> };
+type Product = { id: string; name: string; marks: Record<number, Mark> };
+type Store = { version: 2; currentId: string; products: Product[]; lastBackup: string };
+type SavedV1 = { product?: string; marks?: Record<number, Mark> };
 
-const KEY = "dpp_check_v1";
+// SAFETY RULES for future edits:
+// 1. A data point's number (Field.n) is its permanent ID. Never renumber or reuse a number. Add new ones at the end.
+// 2. The old key dpp_check_v1 is never deleted or overwritten; it stays as a fallback copy.
+// 3. Backup files carry a version number. New versions must still open older files.
+const KEY_V1 = "dpp_check_v1";
+const KEY = "dpp_check_v2";
+const MAX_PRODUCTS = 30;
+const newId = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const emptyProduct = (name = ""): Product => ({ id: newId(), name, marks: {} });
+function cleanMarks(raw: unknown): Record<number, Mark> {
+  const out: Record<number, Mark> = {};
+  if (!raw || typeof raw !== "object") return out;
+  const r = raw as Record<string, unknown>;
+  FIELDS.forEach((f) => {
+    const m = r[String(f.n)] as Partial<Mark> | undefined;
+    if (m && typeof m === "object") {
+      out[f.n] = {
+        status: typeof m.status === "string" && STATUS.some((x) => x.v === m.status) ? m.status : "",
+        name: typeof m.name === "string" ? m.name.slice(0, 500) : "",
+        note: typeof m.note === "string" ? m.note.slice(0, 500) : "",
+      };
+    }
+  });
+  return out;
+}
 const STATUS = [
   { v: "have", en: "Have it", bn: "আছে" },
   { v: "partial", en: "Partly have", bn: "আংশিক আছে" },
@@ -86,19 +112,51 @@ const CSS = `
 export default function CheckPage({ params }: { params: { locale: string } }) {
   const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
   const isBn = loc === "bn";
-  const [product, setProduct] = useState("");
-  const [marks, setMarks] = useState<Record<number, Mark>>({});
+  const [store, setStore] = useState<Store>(() => { const p = emptyProduct(); return { version: 2, currentId: p.id, products: [p], lastBackup: "" }; });
   const [view, setView] = useState<"check" | "actions">("check");
   const [loaded, setLoaded] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const cur: Product = store.products.find((p) => p.id === store.currentId) || store.products[0];
+  const product = cur.name;
+  const marks = cur.marks;
+
+  function updateCur(fn: (p: Product) => Product) {
+    setStore((s) => ({ ...s, products: s.products.map((p) => (p.id === (s.products.find((x) => x.id === s.currentId) || s.products[0]).id ? fn(p) : p)) }));
+  }
+  const setProduct = (name: string) => updateCur((p) => ({ ...p, name: name.slice(0, 200) }));
+
   useEffect(() => {
+    let raw2: string | null = null;
+    try { raw2 = localStorage.getItem(KEY); } catch { /* ignore */ }
+    if (raw2) {
+      try {
+        const d = JSON.parse(raw2);
+        if (d && d.version === 2 && Array.isArray(d.products) && d.products.length > 0) {
+          const products: Product[] = d.products.slice(0, MAX_PRODUCTS).map((p: Partial<Product>) => ({
+            id: typeof p.id === "string" && p.id ? p.id : newId(),
+            name: typeof p.name === "string" ? p.name.slice(0, 200) : "",
+            marks: cleanMarks(p.marks),
+          }));
+          const currentId = products.some((p) => p.id === d.currentId) ? d.currentId : products[0].id;
+          setStore({ version: 2, currentId, products, lastBackup: typeof d.lastBackup === "string" ? d.lastBackup : "" });
+          setLoaded(true);
+          return;
+        }
+        throw new Error("unexpected format");
+      } catch {
+        // Keep a copy of the unreadable data instead of overwriting it, then fall back to the old key.
+        try { localStorage.setItem("dpp_check_v2_corrupt", raw2); } catch { /* ignore */ }
+      }
+    }
     try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const s = JSON.parse(raw) as Saved;
-        setProduct(s.product || "");
-        setMarks(s.marks || {});
+      const raw1 = localStorage.getItem(KEY_V1);
+      if (raw1) {
+        const s1 = JSON.parse(raw1) as SavedV1;
+        const p: Product = { id: newId(), name: typeof s1.product === "string" ? s1.product.slice(0, 200) : "", marks: cleanMarks(s1.marks) };
+        setStore({ version: 2, currentId: p.id, products: [p], lastBackup: "" });
       }
     } catch { /* ignore */ }
     setLoaded(true);
@@ -106,53 +164,78 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
 
   useEffect(() => {
     if (!loaded) return;
-    try { localStorage.setItem(KEY, JSON.stringify({ product, marks })); } catch { /* ignore */ }
-  }, [loaded, product, marks]);
+    try { localStorage.setItem(KEY, JSON.stringify(store)); setSaveFailed(false); } catch { setSaveFailed(true); }
+  }, [loaded, store]);
 
+  function setMarks(fn: (prev: Record<number, Mark>) => Record<number, Mark>) {
+    updateCur((p) => ({ ...p, marks: fn(p.marks) }));
+  }
   function setMark(n: number, patch: Partial<Mark>) {
     setMarks((prev) => {
-      const cur: Mark = prev[n] || { status: "", name: "", note: "" };
-      return { ...prev, [n]: { ...cur, ...patch } };
+      const c: Mark = prev[n] || { status: "", name: "", note: "" };
+      return { ...prev, [n]: { ...c, ...patch } };
     });
   }
+
+  function newProduct() {
+    if (store.products.length >= MAX_PRODUCTS) { setMsg(isBn ? "সর্বোচ্চ ৩০টি পণ্য। আগে একটি মুছুন বা ব্যাকআপ নিন।" : "Maximum 30 products. Delete one or save a backup first."); return; }
+    const p = emptyProduct();
+    setStore((s) => ({ ...s, products: [...s.products, p], currentId: p.id }));
+    setMsg("");
+  }
+  function duplicateProduct() {
+    if (store.products.length >= MAX_PRODUCTS) { setMsg(isBn ? "সর্বোচ্চ ৩০টি পণ্য। আগে একটি মুছুন বা ব্যাকআপ নিন।" : "Maximum 30 products. Delete one or save a backup first."); return; }
+    const copy: Product = { id: newId(), name: (cur.name ? cur.name + " " : "") + (isBn ? "(কপি)" : "(copy)"), marks: JSON.parse(JSON.stringify(cur.marks)) };
+    setStore((s) => ({ ...s, products: [...s.products, copy], currentId: copy.id }));
+    setMsg("");
+  }
+  function deleteProduct() {
+    const label = cur.name || (isBn ? "নামহীন পণ্য" : "Unnamed product");
+    if (!window.confirm(isBn ? "“" + label + "” এবং এর সব উত্তর মুছে ফেলবেন? ব্যাকআপ না থাকলে ফেরানো যাবে না।" : "Delete “" + label + "” and all its answers? This cannot be undone unless you have a backup.")) return;
+    setStore((s) => {
+      const rest = s.products.filter((p) => p.id !== cur.id);
+      if (rest.length === 0) { const p = emptyProduct(); return { ...s, products: [p], currentId: p.id }; }
+      return { ...s, products: rest, currentId: rest[0].id };
+    });
+    setMsg("");
+  }
   function clearAll() {
-    if (typeof window !== "undefined" && !window.confirm(isBn ? "সব তথ্য মুছে ফেলবেন?" : "Clear everything you entered?")) return;
-    setProduct(""); setMarks({});
-    try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+    if (!window.confirm(isBn ? "এই পণ্যের সব উত্তর মুছে ফেলবেন? (অন্য পণ্য অক্ষত থাকবে)" : "Clear all answers for this product? (Your other products are not touched.)")) return;
+    updateCur((p) => ({ ...p, marks: {} }));
   }
 
   function saveBackup() {
-    const data = { app: "dpp-atlas-check", version: 1, savedAt: new Date().toISOString(), product, marks };
+    const data = { app: "dpp-atlas-check", version: 2, savedAt: new Date().toISOString(), products: store.products };
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     a.download = "dpp_check_backup.json";
     a.click();
+    setStore((s) => ({ ...s, lastBackup: new Date().toISOString() }));
+    setMsg("");
   }
+  // Opening a backup only ADDS products. It never deletes or overwrites what is already here.
   function openBackup(file: File | undefined) {
     if (!file) return;
-    const bad = () => window.alert(isBn ? "এই ফাইলটি DPP Atlas-এর ব্যাকআপ নয়, বা নষ্ট। কিছু বদলানো হয়নি।" : "This file is not a DPP Atlas backup, or it is damaged. Nothing was changed.");
-    if (file.size > 500000) { bad(); return; }
+    const bad = () => setMsg(isBn ? "এই ফাইলটি DPP Atlas-এর ব্যাকআপ নয়, বা নষ্ট। কিছু বদলানো হয়নি।" : "This file is not a DPP Atlas backup, or it is damaged. Nothing was changed.");
+    if (file.size > 2000000) { bad(); return; }
     const r = new FileReader();
     r.onload = () => {
       try {
         const d = JSON.parse(String(r.result));
-        if (!d || d.app !== "dpp-atlas-check" || typeof d.marks !== "object" || d.marks === null) { bad(); return; }
-        const ok = STATUS.map((x) => x.v);
-        const clean: Record<number, Mark> = {};
-        FIELDS.forEach((f) => {
-          const m = d.marks[f.n];
-          if (m && typeof m === "object") {
-            clean[f.n] = {
-              status: typeof m.status === "string" && ok.indexOf(m.status) >= 0 ? m.status : "",
-              name: typeof m.name === "string" ? m.name.slice(0, 500) : "",
-              note: typeof m.note === "string" ? m.note.slice(0, 500) : "",
-            };
-          }
-        });
-        const hasData = product.trim() !== "" || Object.keys(marks).length > 0;
-        if (hasData && !window.confirm(isBn ? "বর্তমান তথ্য ব্যাকআপ ফাইলের তথ্য দিয়ে বদলে যাবে। চালিয়ে যাবেন?" : "This will replace what is on screen with the backup. Continue?")) return;
-        setProduct(typeof d.product === "string" ? d.product.slice(0, 200) : "");
-        setMarks(clean);
+        if (!d || d.app !== "dpp-atlas-check") { bad(); return; }
+        let incoming: Product[] = [];
+        if (Array.isArray(d.products)) {
+          incoming = d.products.map((p: Partial<Product>) => ({ id: newId(), name: typeof p.name === "string" ? p.name.slice(0, 200) : "", marks: cleanMarks(p.marks) }));
+        } else if (d.marks && typeof d.marks === "object") {
+          incoming = [{ id: newId(), name: typeof d.product === "string" ? d.product.slice(0, 200) : "", marks: cleanMarks(d.marks) }];
+        } else { bad(); return; }
+        if (incoming.length === 0) { bad(); return; }
+        const room = MAX_PRODUCTS - store.products.length;
+        const added = incoming.slice(0, Math.max(room, 0));
+        if (added.length === 0) { setMsg(isBn ? "পণ্যের সীমা (৩০) পূর্ণ। আগে কিছু মুছুন।" : "Product limit (30) reached. Delete some first."); return; }
+        setStore((s) => ({ ...s, products: [...s.products, ...added], currentId: added[0].id }));
+        setMsg(isBn ? added.length + "টি পণ্য যোগ হয়েছে। আগের পণ্যগুলো অক্ষত আছে।" + (added.length < incoming.length ? " সীমার কারণে বাকিগুলো যোগ হয়নি।" : "")
+                    : added.length + " product(s) added. Your existing products were not changed." + (added.length < incoming.length ? " The rest did not fit under the limit." : ""));
       } catch { bad(); }
     };
     r.readAsText(file);
@@ -216,16 +299,16 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
 
   const T = isBn
     ? {
-        h1: "DPP ডেটা চেক: একটি পণ্য",
-        lead: "একটি চলমান পণ্য বেছে নিন। প্রতিটি ডেটা পয়েন্টের জন্য দেখুন: তথ্যটি কি আছে, কার কাছে আছে, বাইরে কাকে ফোন করতে হবে। স্কোর নেই। উদ্দেশ্য: দায়িত্ব অনুযায়ী একটি কাজের তালিকা।",
+        h1: "DPP ডেটা চেক",
+        lead: "একসময়ে একটি চলমান পণ্য নিয়ে কাজ করুন; একাধিক পণ্য এই ডিভাইসে রাখা যায়। প্রতিটি ডেটা পয়েন্টের জন্য দেখুন: তথ্যটি কি আছে, কার কাছে আছে, বাইরে কাকে ফোন করতে হবে। স্কোর নেই। উদ্দেশ্য: দায়িত্ব অনুযায়ী একটি কাজের তালিকা।",
         warn: "বেশিরভাগ ডেটা পয়েন্ট ও প্রস্তুতির মাত্রা ইইউ JRC খসড়া থেকে; “DPP ডেটার বাইরে” অংশ অন্য নিয়ম থেকে। ‘সম্ভাব্য দায়িত্বশীল’ ও ‘বাইরের ফোন’ আমাদের অনুমান। খসড়া এখনও আইন নয়। আইনি পরামর্শ নয়।",
         rules: "নিয়ম ও স্ট্যান্ডার্ড",
-        prodPh: "পণ্য / স্টাইল নম্বর (একটি)",
+        prodPh: "পণ্য / স্টাইল নম্বর",
         prodLabel: "পণ্য বা স্টাইল নম্বর",
         pills: { nobody: "কেউ দায়িত্বে নেই", missing: "নেই", partial: "আংশিক", brand: "ব্র্যান্ডের কাছে", supplier: "সরবরাহকারীর কাছে", have: "আছে", unset: "বাকি" },
         tabCheck: "তথ্যের তালিকা",
         tabAct: "দায়িত্ব অনুযায়ী কাজের তালিকা",
-        csv: "CSV ডাউনলোড", print: "প্রিন্ট", clear: "মুছুন", backupSave: "ব্যাকআপ ফাইল সংরক্ষণ", backupOpen: "ব্যাকআপ ফাইল খুলুন", backupNote: "ব্যাকআপ আপনার নিজের ডিভাইসে ফাইল হিসেবে সংরক্ষিত হয়; কোথাও পাঠানো হয় না।", fbText: "কিছু ভুল বা বাদ পড়েছে মনে হলে GitHub-এ জানান (বিনামূল্যের GitHub অ্যাকাউন্ট লাগবে):", fbLink: "সমস্যা জানান",
+        csv: "CSV ডাউনলোড", print: "প্রিন্ট", clear: "মুছুন", backupSave: "ব্যাকআপ ফাইল সংরক্ষণ", backupOpen: "ব্যাকআপ ফাইল খুলুন", backupNote: "ব্যাকআপ আপনার নিজের ডিভাইসে ফাইল হিসেবে সংরক্ষিত হয়; কোথাও পাঠানো হয় না।", fbText: "কিছু ভুল বা বাদ পড়েছে মনে হলে GitHub-এ জানান (বিনামূল্যের GitHub অ্যাকাউন্ট লাগবে):", fbLink: "সমস্যা জানান", prodsL: "আপনার পণ্য (এই ডিভাইসে সংরক্ষিত)", unnamed: "নামহীন পণ্য", newP: "নতুন পণ্য", dupP: "এই পণ্যের কপি", delP: "এই পণ্য মুছুন", lastB: "সর্বশেষ ব্যাকআপ: ", neverB: "এখনও ব্যাকআপ নেওয়া হয়নি", failB: "এই ব্রাউজারে সংরক্ষণ করা যাচ্ছে না। এখনই “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন, নইলে তথ্য হারাতে পারেন।",
         ruleL: "নিয়ম/স্ট্যান্ডার্ড: ", ready: "প্রস্তুতি: ",
         likely: "সম্ভাব্য দায়িত্বশীল (অনুমান): ", outside: "বাইরে ফোন (অনুমান): ",
         mark: "— চিহ্নিত করুন —", name: "আসল দায়িত্বশীলের নাম", note: "নোট (কোথায় রাখা: কাগজ/এক্সেল/ERP)",
@@ -237,16 +320,16 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
         saved: "আপনার উত্তর শুধু এই ব্রাউজারে সংরক্ষিত থাকে।",
       }
     : {
-        h1: "DPP data check: one product",
-        lead: "Pick one current product. For each data point, mark whether it exists, who holds it and who you would have to call outside. There is no score. The goal is an action list grouped by owner.",
+        h1: "DPP data check",
+        lead: "Work on one current product at a time; you can keep several products on this device. For each data point, mark whether it exists, who holds it and who you would have to call outside. There is no score. The goal is an action list grouped by owner.",
         warn: "Most data points and readiness come from the EU JRC draft, which is not law. The “Beyond DPP data” group comes from other rules (see Rules and standards). “Likely holder” and “outside call” are our assumptions. Not legal advice.",
         rules: "Rules and standards",
-        prodPh: "Product / style number (one)",
+        prodPh: "Product / style number",
         prodLabel: "Product or style number",
         pills: { nobody: "Nobody owns", missing: "Missing", partial: "Partial", brand: "Brand only", supplier: "Supplier", have: "Have", unset: "Not marked" },
         tabCheck: "Data points",
         tabAct: "Action list by owner",
-        csv: "Download CSV", print: "Print", clear: "Clear", backupSave: "Save backup file", backupOpen: "Open backup file", backupNote: "The backup is a file saved on your own device. It is not sent anywhere.", fbText: "Found something wrong or missing? Tell us on GitHub (needs a free GitHub account):", fbLink: "Report a problem",
+        csv: "Download CSV", print: "Print", clear: "Clear", backupSave: "Save backup file", backupOpen: "Open backup file", backupNote: "The backup is a file saved on your own device. It is not sent anywhere.", fbText: "Found something wrong or missing? Tell us on GitHub (needs a free GitHub account):", fbLink: "Report a problem", prodsL: "Your products (saved on this device)", unnamed: "Unnamed product", newP: "New product", dupP: "Copy this product", delP: "Delete this product", lastB: "Last backup: ", neverB: "no backup yet", failB: "This browser cannot save your answers. Press “Save backup file” now or you may lose them.",
         ruleL: "Rule / standard: ", ready: "readiness: ",
         likely: "Likely holder (assumed): ", outside: "Outside call (assumed): ",
         mark: "— mark —", name: "Who really holds it (name)", note: "Note (where kept: paper / Excel / ERP)",
@@ -268,8 +351,21 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
           <p className="dl-lead">{T.lead}</p>
           <p className="dl-warn">{T.warn} <a href={"/" + loc + "/rules"}>{T.rules}</a></p>
 
+          <div className="dl-noprint" style={{ display: "grid", gap: 8, margin: "0 0 10px" }}>
+            <label htmlFor="plist" style={{ fontWeight: 600, fontSize: ".92rem" }}>{T.prodsL}</label>
+            <select id="plist" className="ck-in" value={cur.id} onChange={(e) => { setStore((s) => ({ ...s, currentId: e.target.value })); setMsg(""); }}>
+              {store.products.map((p, i) => <option key={p.id} value={p.id}>{(i + 1) + ". " + (p.name || T.unnamed)}</option>)}
+            </select>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              <button type="button" className="dl-btn dl-btn-s" onClick={newProduct}>{T.newP}</button>
+              <button type="button" className="dl-btn dl-btn-s" onClick={duplicateProduct}>{T.dupP}</button>
+              <button type="button" className="dl-btn dl-btn-d" onClick={deleteProduct}>{T.delP}</button>
+            </div>
+          </div>
           <label htmlFor="prod" className="dl-noprint" style={{ position: "absolute", left: -9999 }}>{T.prodLabel}</label>
-          <input id="prod" type="text" className="ck-in ck-prod" value={product} onChange={(e) => setProduct(e.target.value)} placeholder={T.prodPh} />
+          <input id="prod" type="text" maxLength={200} className="ck-in ck-prod" value={product} onChange={(e) => setProduct(e.target.value)} placeholder={T.prodPh} />
+          {saveFailed && <p role="alert" className="dl-warn dl-noprint" style={{ fontWeight: 600 }}>{T.failB}</p>}
+          {msg && <p role="status" className="dl-noprint" style={{ color: "#0f766e", margin: "8px 0 0" }}>{msg}</p>}
 
           <div className="ck-sum" aria-label="Summary">
             <span className="ck-pill ck-p-nobody">{T.pills.nobody}: {count("nobody")}</span>
@@ -294,7 +390,7 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
             <button type="button" className="dl-btn dl-btn-d" onClick={clearAll}>{T.clear}</button>
           </div>
           <p className="dl-noprint" style={{ fontSize: ".9rem", color: "#475569", margin: "8px 0 0" }}>
-            {T.backupNote} {T.fbText}{" "}
+            {T.backupNote} {T.lastB}{store.lastBackup ? new Date(store.lastBackup).toLocaleString(isBn ? "bn-BD" : "en-GB") : T.neverB}. {T.fbText}{" "}
             <a href="https://github.com/azhar133613-spec/dpp-atlas/issues/new" target="_blank" rel="noopener noreferrer">{T.fbLink}</a>
           </p>
 
@@ -319,8 +415,8 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
                         <option value="">{T.mark}</option>
                         {STATUS.map((s) => <option key={s.v} value={s.v}>{isBn ? s.bn : s.en}</option>)}
                       </select>
-                      <input type="text" className="ck-in n" aria-label={T.nameL + ": " + title} value={m.name} onChange={(e) => setMark(f.n, { name: e.target.value })} placeholder={T.name} />
-                      <input type="text" className="ck-in t" aria-label={T.noteL + ": " + title} value={m.note} onChange={(e) => setMark(f.n, { note: e.target.value })} placeholder={T.note} />
+                      <input type="text" maxLength={500} className="ck-in n" aria-label={T.nameL + ": " + title} value={m.name} onChange={(e) => setMark(f.n, { name: e.target.value })} placeholder={T.name} />
+                      <input type="text" maxLength={500} className="ck-in t" aria-label={T.noteL + ": " + title} value={m.note} onChange={(e) => setMark(f.n, { note: e.target.value })} placeholder={T.note} />
                     </div>
                   </div>
                 );
