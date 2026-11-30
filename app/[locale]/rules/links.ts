@@ -126,8 +126,8 @@ export const LINKS: Record<string, Link[]> = {
   },
   {
    "href": "https://knowledge.bsigroup.com/products/digital-product-passport-unique-identifiers",
-   "label": "BSI: DPP unique identifiers (prEN 18219)",
-   "labelBn": "BSI: DPP ইউনিক আইডেন্টিফায়ার (prEN 18219)"
+   "label": "BSI Knowledge: BS EN 18219:2026",
+   "labelBn": "BSI Knowledge: BS EN 18219:2026"
   }
  ],
  "ISO 3759": [
