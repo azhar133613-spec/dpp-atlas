@@ -6,11 +6,11 @@ Live: https://dpp-atlas.vercel.app
 
 ## What it does
 
-For one product, you mark each DPP data point as: have it, partly have it, missing, nobody owns it, or only the brand/buyer has it. The tool then builds an action list grouped by likely holder (Merchandising, QC, Compliance and so on), which you can download as CSV or print. Every data point shows the rule, draft or standard it comes from. There is no score.
+For each product (you can keep a list of several), you mark each DPP data point as: have it, partly have it, missing, nobody owns it, only the brand/buyer has it, or a supplier holds it. The tool then builds an action list grouped by likely holder (Merchandising, QC, Compliance and so on), which you can download as CSV or print. Every data point shows the rule, draft or standard it comes from. There is no score.
 
-Answers stay in your browser (localStorage). There are no accounts and no server-side storage.
+Answers stay in your browser (localStorage). There are no accounts and no server-side storage. You can save and open a backup file on your own device.
 
-Other pages: Updates (an automatic list of DPP-related titles from the European Commission's news source, refreshed about every 6 hours, plus notes checked by hand), About (including how sources are checked), and Privacy. The site can be installed as an app (PWA) and has a QR code to the live site.
+Other pages: Learn (what a DPP is), Glossary (plain explanations of terms, each with a source link), Buyer reply helper (turns your saved answers into a draft message; it only reads them and sends nothing), Rules and standards (every row links to an official page where one was found), Updates (an automatic list of DPP-related titles from the European Commission's news source, refreshed about every 6 hours, plus notes checked by hand), About (including how sources are checked), and Privacy. The site can be installed as an app (PWA) and has a QR code to the live site.
 
 ## What it is not
 
@@ -30,7 +30,9 @@ npm install
 npm run dev
 ```
 
-Pages: `/bn` and `/en` (landing), `/[locale]/check` (Data Check), `/[locale]/rules` (rules and standards), `/[locale]/updates`, `/[locale]/about`, `/[locale]/privacy`.
+Pages: `/bn` and `/en` (landing), `/[locale]/check` (Data Check), `/[locale]/rules` (rules and standards), `/[locale]/learn`, `/[locale]/glossary`, `/[locale]/reply` (buyer reply helper), `/[locale]/updates`, `/[locale]/about`, `/[locale]/privacy`.
+
+The links on the Rules page are in `app/[locale]/rules/links.ts`. Edit that file to add or change a link, and only add links you have opened yourself.
 
 ## Source watcher
 
