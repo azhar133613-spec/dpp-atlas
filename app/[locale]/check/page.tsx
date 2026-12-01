@@ -6,7 +6,8 @@ import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
 type Mark = { status: string; name: string; note: string };
 type Product = { id: string; name: string; marks: Record<number, Mark> };
-type Store = { version: 2; currentId: string; products: Product[]; lastBackup: string };
+type Store = { version: 2; currentId: string; products: Product[]; lastBackup: string; backupHash?: string };
+const hashOf = (products: Product[]) => { const t = JSON.stringify(products.map((p) => [p.name, p.marks])); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h); };
 type SavedV1 = { product?: string; marks?: Record<number, Mark> };
 
 // SAFETY RULES for future edits:
@@ -116,9 +117,12 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
   const [view, setView] = useState<"check" | "actions">("check");
   const [loaded, setLoaded] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [storageHigh, setStorageHigh] = useState(false);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const anyAnswers = store.products.some((p) => Object.values(p.marks).some((m) => m.status || m.name || m.note));
+  const needsBackup = anyAnswers && hashOf(store.products) !== (store.backupHash || "");
   const cur: Product = store.products.find((p) => p.id === store.currentId) || store.products[0];
   const product = cur.name;
   const marks = cur.marks;
@@ -141,7 +145,7 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
             marks: cleanMarks(p.marks),
           }));
           const currentId = products.some((p) => p.id === d.currentId) ? d.currentId : products[0].id;
-          setStore({ version: 2, currentId, products, lastBackup: typeof d.lastBackup === "string" ? d.lastBackup : "" });
+          setStore({ version: 2, currentId, products, lastBackup: typeof d.lastBackup === "string" ? d.lastBackup : "", backupHash: typeof d.backupHash === "string" ? d.backupHash : "" });
           setLoaded(true);
           return;
         }
@@ -165,6 +169,11 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
   useEffect(() => {
     if (!loaded) return;
     try { localStorage.setItem(KEY, JSON.stringify(store)); setSaveFailed(false); } catch { setSaveFailed(true); }
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        navigator.storage.estimate().then((e) => setStorageHigh(!!e.quota && !!e.usage && e.usage / e.quota > 0.8)).catch(() => {});
+      }
+    } catch { /* ignore */ }
   }, [loaded, store]);
 
   function setMarks(fn: (prev: Record<number, Mark>) => Record<number, Mark>) {
@@ -210,7 +219,7 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     a.download = "dpp_check_backup.json";
     a.click();
-    setStore((s) => ({ ...s, lastBackup: new Date().toISOString() }));
+    setStore((s) => ({ ...s, lastBackup: new Date().toISOString(), backupHash: hashOf(s.products) }));
     setMsg("");
   }
   // Opening a backup only ADDS products. It never deletes or overwrites what is already here.
@@ -308,7 +317,7 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
         pills: { nobody: "কেউ দায়িত্বে নেই", missing: "নেই", partial: "আংশিক", brand: "ব্র্যান্ডের কাছে", supplier: "সরবরাহকারীর কাছে", have: "আছে", unset: "বাকি" },
         tabCheck: "তথ্যের তালিকা",
         tabAct: "দায়িত্ব অনুযায়ী কাজের তালিকা",
-        csv: "CSV ডাউনলোড", print: "প্রিন্ট", clear: "মুছুন", backupSave: "ব্যাকআপ ফাইল সংরক্ষণ", backupOpen: "ব্যাকআপ ফাইল খুলুন", backupNote: "ব্যাকআপ আপনার নিজের ডিভাইসে ফাইল হিসেবে সংরক্ষিত হয়; কোথাও পাঠানো হয় না।", fbText: "কিছু ভুল বা বাদ পড়েছে মনে হলে GitHub-এ জানান (বিনামূল্যের GitHub অ্যাকাউন্ট লাগবে):", fbLink: "সমস্যা জানান", prodsL: "আপনার পণ্য (এই ডিভাইসে সংরক্ষিত)", unnamed: "নামহীন পণ্য", newP: "নতুন পণ্য", dupP: "এই পণ্যের কপি", delP: "এই পণ্য মুছুন", lastB: "সর্বশেষ ব্যাকআপ: ", neverB: "এখনও ব্যাকআপ নেওয়া হয়নি", failB: "এই ব্রাউজারে সংরক্ষণ করা যাচ্ছে না। এখনই “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন, নইলে তথ্য হারাতে পারেন।",
+        csv: "CSV ডাউনলোড", print: "প্রিন্ট", clear: "মুছুন", backupSave: "ব্যাকআপ ফাইল সংরক্ষণ", backupOpen: "ব্যাকআপ ফাইল খুলুন", backupNote: "ব্যাকআপ আপনার নিজের ডিভাইসে ফাইল হিসেবে সংরক্ষিত হয়; কোথাও পাঠানো হয় না।", fbText: "কিছু ভুল বা বাদ পড়েছে মনে হলে GitHub-এ জানান (বিনামূল্যের GitHub অ্যাকাউন্ট লাগবে):", fbLink: "সমস্যা জানান", prodsL: "আপনার পণ্য (এই ডিভাইসে সংরক্ষিত)", needB: "শেষ ব্যাকআপের পর পরিবর্তন হয়েছে। হারানো এড়াতে “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন।", fullB: "এই ব্রাউজারের সংরক্ষণের জায়গা প্রায় ভরে এসেছে। এখনই ব্যাকআপ নিন এবং পুরোনো পণ্য মুছুন।", sharedB: "অফিসের শেয়ার করা কম্পিউটারে কাজ শেষ হলে ব্যাকআপ নিয়ে “মুছুন” চাপুন, যাতে অন্যরা আপনার তথ্য দেখতে না পায়। ক্রেতার নাম, দাম বা গোপন তথ্য নোটে না লেখাই ভালো।", unnamed: "নামহীন পণ্য", newP: "নতুন পণ্য", dupP: "এই পণ্যের কপি", delP: "এই পণ্য মুছুন", lastB: "সর্বশেষ ব্যাকআপ: ", neverB: "এখনও ব্যাকআপ নেওয়া হয়নি", failB: "এই ব্রাউজারে সংরক্ষণ করা যাচ্ছে না। এখনই “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন, নইলে তথ্য হারাতে পারেন।",
         ruleL: "নিয়ম/স্ট্যান্ডার্ড: ", ready: "প্রস্তুতি: ",
         likely: "সম্ভাব্য দায়িত্বশীল (অনুমান): ", outside: "বাইরে ফোন (অনুমান): ",
         mark: "— চিহ্নিত করুন —", name: "আসল দায়িত্বশীলের নাম", note: "নোট (কোথায় রাখা: কাগজ/এক্সেল/ERP)",
@@ -329,7 +338,7 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
         pills: { nobody: "Nobody owns", missing: "Missing", partial: "Partial", brand: "Brand only", supplier: "Supplier", have: "Have", unset: "Not marked" },
         tabCheck: "Data points",
         tabAct: "Action list by owner",
-        csv: "Download CSV", print: "Print", clear: "Clear", backupSave: "Save backup file", backupOpen: "Open backup file", backupNote: "The backup is a file saved on your own device. It is not sent anywhere.", fbText: "Found something wrong or missing? Tell us on GitHub (needs a free GitHub account):", fbLink: "Report a problem", prodsL: "Your products (saved on this device)", unnamed: "Unnamed product", newP: "New product", dupP: "Copy this product", delP: "Delete this product", lastB: "Last backup: ", neverB: "no backup yet", failB: "This browser cannot save your answers. Press “Save backup file” now or you may lose them.",
+        csv: "Download CSV", print: "Print", clear: "Clear", backupSave: "Save backup file", backupOpen: "Open backup file", backupNote: "The backup is a file saved on your own device. It is not sent anywhere.", fbText: "Found something wrong or missing? Tell us on GitHub (needs a free GitHub account):", fbLink: "Report a problem", prodsL: "Your products (saved on this device)", needB: "You have changes since your last backup. Press “Save backup file” so you do not lose them.", fullB: "This browser’s storage is almost full. Save a backup now and delete products you no longer need.", sharedB: "On a shared office computer, save a backup and press “Clear” when you finish, so others cannot see your answers. Avoid typing buyer names, prices or secrets in the notes.", unnamed: "Unnamed product", newP: "New product", dupP: "Copy this product", delP: "Delete this product", lastB: "Last backup: ", neverB: "no backup yet", failB: "This browser cannot save your answers. Press “Save backup file” now or you may lose them.",
         ruleL: "Rule / standard: ", ready: "readiness: ",
         likely: "Likely holder (assumed): ", outside: "Outside call (assumed): ",
         mark: "— mark —", name: "Who really holds it (name)", note: "Note (where kept: paper / Excel / ERP)",
@@ -364,6 +373,8 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
           </div>
           <label htmlFor="prod" className="dl-noprint" style={{ position: "absolute", left: -9999 }}>{T.prodLabel}</label>
           <input id="prod" type="text" maxLength={200} className="ck-in ck-prod" value={product} onChange={(e) => setProduct(e.target.value)} placeholder={T.prodPh} />
+          {needsBackup && !saveFailed && <p role="status" className="dl-noprint" style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "8px 12px", margin: "8px 0 0", fontSize: ".92rem" }}>{T.needB}</p>}
+          {storageHigh && <p role="status" className="dl-noprint" style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "8px 12px", margin: "8px 0 0", fontSize: ".92rem" }}>{T.fullB}</p>}
           {saveFailed && <p role="alert" className="dl-warn dl-noprint" style={{ fontWeight: 600 }}>{T.failB}</p>}
           {msg && <p role="status" className="dl-noprint" style={{ color: "#0f766e", margin: "8px 0 0" }}>{msg}</p>}
 
@@ -390,7 +401,7 @@ export default function CheckPage({ params }: { params: { locale: string } }) {
             <button type="button" className="dl-btn dl-btn-d" onClick={clearAll}>{T.clear}</button>
           </div>
           <p className="dl-noprint" style={{ fontSize: ".9rem", color: "#475569", margin: "8px 0 0" }}>
-            {T.backupNote} {T.lastB}{store.lastBackup ? new Date(store.lastBackup).toLocaleString(isBn ? "bn-BD" : "en-GB") : T.neverB}. {T.fbText}{" "}
+            {T.sharedB} {T.backupNote} {T.lastB}{store.lastBackup ? new Date(store.lastBackup).toLocaleString(isBn ? "bn-BD" : "en-GB") : T.neverB}. {T.fbText}{" "}
             <a href="https://github.com/azhar133613-spec/dpp-atlas/issues/new" target="_blank" rel="noopener noreferrer">{T.fbLink}</a>
           </p>
 
