@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, use } from "react";
 import { FIELDS } from "../check/fields";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
@@ -50,8 +50,9 @@ const CSS = `
 .rp-empty{border:1px dashed #94a3b8;border-radius:12px;padding:20px;color:#475569;margin:16px 0}
 `;
 
-export default function ReplyPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default function ReplyPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = use(params);
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const isBn = loc === "bn";
   const [data, setData] = useState<Loaded>({ product: "", marks: {}, found: false });
   const [ready, setReady] = useState(false);

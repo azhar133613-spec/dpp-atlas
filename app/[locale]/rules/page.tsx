@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 import { LINKS, type Link } from "./links";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
-  return params.locale === "bn"
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return locale === "bn"
     ? { title: "নিয়ম ও স্ট্যান্ডার্ড", description: "টেক্সটাইল ডিজিটাল প্রোডাক্ট পাসপোর্ট সংক্রান্ত নিয়ম ও স্ট্যান্ডার্ড, উৎস ও যাচাইয়ের মাত্রাসহ। আইনি পরামর্শ নয়।" }
     : { title: "Rules and standards", description: "Rules and standards related to textile Digital Product Passports, with sources and confidence. Not legal advice." };
 }
@@ -74,8 +75,9 @@ const CSS = `
 .ru-legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
 `;
 
-export default function RulesPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default async function RulesPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const isBn = loc === "bn";
   return (
     <div className="dl" lang={loc}>

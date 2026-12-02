@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 import { FEEDS, getFeed } from "./feed";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
-  return params.locale === "bn"
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return locale === "bn"
     ? { title: "আপডেট", description: "টেক্সটাইল DPP সংক্রান্ত ইইউ নিয়মের সাম্প্রতিক পরিবর্তন, অফিসিয়াল উৎসের লিংকসহ।" }
     : { title: "Updates", description: "Recent changes in EU rules relevant to textile DPP, each with a link to the official source." };
 }
@@ -74,8 +75,9 @@ const CSS = `
 .up-auto small{display:block;color:#475569}
 `;
 
-export default async function UpdatesPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default async function UpdatesPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const bn = loc === "bn";
   const { items: feed, error: feedError } = await getFeed();
   const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(bn ? "bn-BD" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Brussels" }) : "");

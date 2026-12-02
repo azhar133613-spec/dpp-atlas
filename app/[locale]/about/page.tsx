@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
-  return params.locale === "bn"
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return locale === "bn"
     ? { title: "আমাদের সম্পর্কে ও তথ্য যাচাই", description: "DPP Atlas কী, কী নয়, এবং আমরা কীভাবে সূত্র যাচাই করি।" }
     : { title: "About and how we check sources", description: "What DPP Atlas is, what it is not, and how we check sources." };
 }
@@ -10,8 +11,9 @@ export function generateMetadata({ params }: { params: { locale: string } }): Me
 const CSS = `.ab li{margin-bottom:10px;color:#334155}.ab ul{padding-left:20px;margin:12px 0 22px}.ab p{color:#334155}`;
 const REPO = "https://github.com/azhar133613-spec/dpp-atlas";
 
-export default function AboutPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default async function AboutPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const bn = loc === "bn";
   return (
     <div className="dl" lang={loc}>

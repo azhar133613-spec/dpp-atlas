@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
-  return params.locale === "bn"
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return locale === "bn"
     ? { title: "DPP কী: সংক্ষেপে", description: "ডিজিটাল প্রোডাক্ট পাসপোর্ট কী, কীভাবে কাজ করে, এবং টেক্সটাইলের অবস্থা: ইউরোপীয় কমিশনের পাতা থেকে।" }
     : { title: "What is a DPP: the short version", description: "What a Digital Product Passport is, how it works and where textiles stand, taken from the European Commission's page." };
 }
@@ -58,8 +59,9 @@ const SECS: Sec[] = [
 
 const CSS = `.lr section{margin-top:22px}.lr h2{font-size:1.15rem;margin:0 0 6px}.lr p{color:#334155;margin:0 0 6px}.lr .lr-src a{color:#0f766e;font-size:.9rem}`;
 
-export default function LearnPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default async function LearnPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const bn = loc === "bn";
   return (
     <div className="dl" lang={loc}>

@@ -1,3 +1,1 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* Styles live inline in each page. This file is kept because app/layout.tsx imports it. */

@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { FIELDS } from "./check/fields";
 import PhoneSection from "./_ui/PhoneSection";
 
-type P = { params: { locale: string } };
+type P = { params: Promise<{ locale: string }> };
 
-export function generateMetadata({ params }: P): Metadata {
-  const bn = params.locale === "bn";
+export async function generateMetadata({ params }: P): Promise<Metadata> {
+  const { locale } = await params;
+  const bn = locale === "bn";
   return bn
     ? {
         title: "টেক্সটাইল DPP ডেটা চেক — বাংলাদেশের কারখানার জন্য",
@@ -229,8 +230,9 @@ const T = {
   },
 };
 
-export default function Landing({ params }: P) {
-  const loc = params.locale === "bn" ? "bn" : "en";
+export default async function Landing({ params }: P) {
+  const { locale } = await params;
+  const loc = locale === "bn" ? "bn" : "en";
   const isBn = loc === "bn";
   const t = T[loc];
 

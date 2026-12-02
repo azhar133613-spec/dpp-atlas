@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, use } from "react";
 import { FIELDS } from "./fields";
 import type { Field } from "./fields";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
@@ -110,8 +110,9 @@ const CSS = `
 .ck-empty{border:1px dashed #94a3b8;border-radius:12px;padding:20px;color:#475569}
 `;
 
-export default function CheckPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default function CheckPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = use(params);
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const isBn = loc === "bn";
   const [store, setStore] = useState<Store>(() => { const p = emptyProduct(); return { version: 2, currentId: p.id, products: [p], lastBackup: "" }; });
   const [view, setView] = useState<"check" | "actions">("check");

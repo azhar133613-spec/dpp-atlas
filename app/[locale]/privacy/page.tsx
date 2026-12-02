@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
-  return params.locale === "bn"
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return locale === "bn"
     ? { title: "গোপনীয়তা", description: "DPP Atlas কী সংরক্ষণ করে এবং কী করে না।" }
     : { title: "Privacy", description: "What DPP Atlas stores and what it does not." };
 }
 
 const CSS = `.pv li{margin-bottom:10px;color:#334155}.pv ul{padding-left:20px;margin:12px 0 22px}`;
 
-export default function PrivacyPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default async function PrivacyPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const bn = loc === "bn";
   return (
     <div className="dl" lang={loc}>

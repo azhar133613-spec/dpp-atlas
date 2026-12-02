@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
-export function generateMetadata({ params }: { params: { locale: string } }): Metadata {
-  return params.locale === "bn"
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
+  const { locale } = await params;
+  return locale === "bn"
     ? { title: "শব্দের অর্থ (DPP শব্দকোষ)", description: "DPP, ESPR, GTIN, GLN, REACH, SVHC-এর মতো শব্দের সহজ ব্যাখ্যা, অফিসিয়াল উৎসের লিংকসহ।" }
     : { title: "Glossary", description: "Plain explanations of DPP terms such as ESPR, GTIN, GLN, REACH and SVHC, each with an official source link." };
 }
@@ -93,8 +94,9 @@ const CSS = `
 .gl-src a{color:#0f766e;font-weight:600;text-decoration:underline;overflow-wrap:anywhere}
 `;
 
-export default function GlossaryPage({ params }: { params: { locale: string } }) {
-  const loc: "en" | "bn" = params.locale === "bn" ? "bn" : "en";
+export default async function GlossaryPage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const isBn = loc === "bn";
   return (
     <div className="dl" lang={loc}>
