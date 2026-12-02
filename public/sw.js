@@ -1,6 +1,6 @@
 // DPP Atlas service worker. Pages: network first, cached copy when offline. Static files: cache first.
-const VERSION = "dpp-atlas-v1";
-const PRECACHE = ["/en", "/bn", "/en/check", "/bn/check", "/en/rules", "/bn/rules"];
+const VERSION = "dpp-atlas-v2";
+const PRECACHE = ["/en", "/bn", "/en/check", "/bn/check", "/en/rules", "/bn/rules", "/en/learn", "/bn/learn", "/en/glossary", "/bn/glossary", "/en/reply", "/bn/reply", "/en/updates", "/bn/updates"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
