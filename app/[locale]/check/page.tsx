@@ -5,7 +5,7 @@ import type { Field } from "./fields";
 import { STAGES } from "./journey";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
-type Mark = { status: string; name: string; note: string };
+type Mark = { status: string; name: string; note: string; rep?: boolean };
 type Product = { id: string; name: string; marks: Record<number, Mark> };
 type Store = { version: 2; currentId: string; products: Product[]; lastBackup: string; backupHash?: string };
 const hashOf = (products: Product[]) => { const t = JSON.stringify(products.map((p) => [p.name, p.marks])); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h); };
@@ -31,6 +31,7 @@ function cleanMarks(raw: unknown): Record<number, Mark> {
         status: typeof m.status === "string" && STATUS.some((x) => x.v === m.status) ? m.status : "",
         name: typeof m.name === "string" ? m.name.slice(0, 500) : "",
         note: typeof m.note === "string" ? m.note.slice(0, 500) : "",
+        ...(m.rep === true ? { rep: true } : {}),
       };
     }
   });
@@ -108,6 +109,8 @@ const CSS = `
 .ck-conf{color:#15803d;font-size:.88rem}
 .ck-ref{color:#64748b;font-size:.82rem}
 .ck-note{background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;margin-top:14px;font-size:.92rem;color:#334155}
+.ck-rep{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:.9rem;color:#334155;cursor:pointer}
+.ck-rep input{width:20px;height:20px}
 .ck-empty{border:1px dashed #94a3b8;border-radius:12px;padding:20px;color:#475569}
 `;
 
@@ -281,12 +284,12 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
 
   function exportCsv() {
     const esc = (v: string) => '"' + v.replace(/"/g, '""') + '"';
-    const head = ["#", "Category", "Data point", "Status", "Owner confirmed", "Notes", "Rule / standard", "Next action"];
+    const head = ["#", "Category", "Data point", "Status", "Owner confirmed", "Notes", "Rule / standard", "Next action", "Asked or collected more than once"];
     const lines = [head.map(esc).join(",")];
     FIELDS.forEach((f) => {
       const m = marks[f.n] || { status: "", name: "", note: "" };
       const label = STATUS.find((x) => x.v === m.status)?.en || "";
-      lines.push([String(f.n), f.cat, f.en, label, m.name, m.note, f.rule, action(f)].map(esc).join(","));
+      lines.push([String(f.n), f.cat, f.en, label, m.name, m.note, f.rule, action(f), m.rep ? "yes" : ""].map(esc).join(","));
     });
     const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -320,6 +323,8 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
         tabCheck: "তথ্যের তালিকা",
         tabAct: "দায়িত্ব অনুযায়ী কাজের তালিকা",
         tabJourney: "তথ্যের যাত্রা",
+        repL: "এই তথ্য একাধিকবার চাওয়া বা সংগ্রহ করতে হয়",
+        repSum: "একাধিকবার চাওয়া/সংগ্রহ: ",
         jNote: "কোন ধাপে কোন তথ্য তৈরি হয়, সেটি আমাদের অনুমান; আপনার কারখানায় ভিন্ন হতে পারে।",
         jOpen: "বাকি",
         csv: "CSV ডাউনলোড", print: "প্রিন্ট", clear: "মুছুন", backupSave: "ব্যাকআপ ফাইল সংরক্ষণ", backupOpen: "ব্যাকআপ ফাইল খুলুন", backupNote: "ব্যাকআপ আপনার নিজের ডিভাইসে ফাইল হিসেবে সংরক্ষিত হয়; কোথাও পাঠানো হয় না।", fbText: "কিছু ভুল বা বাদ পড়েছে মনে হলে GitHub-এ জানান (বিনামূল্যের GitHub অ্যাকাউন্ট লাগবে):", fbLink: "সমস্যা জানান", prodsL: "আপনার পণ্য (এই ডিভাইসে সংরক্ষিত)", needB: "শেষ ব্যাকআপের পর পরিবর্তন হয়েছে। হারানো এড়াতে “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন।", fullB: "এই ব্রাউজারের সংরক্ষণের জায়গা প্রায় ভরে এসেছে। এখনই ব্যাকআপ নিন এবং পুরোনো পণ্য মুছুন।", sharedB: "অফিসের শেয়ার করা কম্পিউটারে কাজ শেষ হলে ব্যাকআপ নিয়ে “মুছুন” চাপুন, যাতে অন্যরা আপনার তথ্য দেখতে না পায়। ক্রেতার নাম, দাম বা গোপন তথ্য নোটে না লেখাই ভালো।", unnamed: "নামহীন পণ্য", newP: "নতুন পণ্য", dupP: "এই পণ্যের কপি", delP: "এই পণ্য মুছুন", lastB: "সর্বশেষ ব্যাকআপ: ", neverB: "এখনও ব্যাকআপ নেওয়া হয়নি", failB: "এই ব্রাউজারে সংরক্ষণ করা যাচ্ছে না। এখনই “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন, নইলে তথ্য হারাতে পারেন।",
@@ -344,6 +349,8 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
         tabCheck: "Data points",
         tabAct: "Action list by owner",
         tabJourney: "Data journey",
+        repL: "We have to ask for or collect this more than once",
+        repSum: "Asked or collected more than once: ",
         jNote: "Which stage each data point comes from is our assumption; your factory may differ.",
         jOpen: "open",
         csv: "Download CSV", print: "Print", clear: "Clear", backupSave: "Save backup file", backupOpen: "Open backup file", backupNote: "The backup is a file saved on your own device. It is not sent anywhere.", fbText: "Found something wrong or missing? Tell us on GitHub (needs a free GitHub account):", fbLink: "Report a problem", prodsL: "Your products (saved on this device)", needB: "You have changes since your last backup. Press “Save backup file” so you do not lose them.", fullB: "This browser’s storage is almost full. Save a backup now and delete products you no longer need.", sharedB: "On a shared office computer, save a backup and press “Clear” when you finish, so others cannot see your answers. Avoid typing buyer names, prices or secrets in the notes.", unnamed: "Unnamed product", newP: "New product", dupP: "Copy this product", delP: "Delete this product", lastB: "Last backup: ", neverB: "no backup yet", failB: "This browser cannot save your answers. Press “Save backup file” now or you may lose them.",
@@ -395,6 +402,7 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
             <span className="ck-pill ck-p-have">{T.pills.have}: {count("have")}</span>
             <span className="ck-pill ck-p-unset">{T.pills.unset}: {unset}</span>
           </div>
+          {FIELDS.some((f) => marks[f.n]?.rep) ? <p className="ck-meta">{T.repSum}{FIELDS.filter((f) => marks[f.n]?.rep).length}</p> : null}
 
           <div className="ck-bar dl-noprint">
             <div className="ck-tabs" role="group" aria-label="View">
@@ -438,6 +446,8 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
                       <input type="text" maxLength={500} className="ck-in n" aria-label={T.nameL + ": " + title} value={m.name} onChange={(e) => setMark(f.n, { name: e.target.value })} placeholder={T.name} />
                       <input type="text" maxLength={500} className="ck-in t" aria-label={T.noteL + ": " + title} value={m.note} onChange={(e) => setMark(f.n, { note: e.target.value })} placeholder={T.note} />
                     </div>
+                    <label className="ck-rep"><input type="checkbox" checked={!!m.rep} onChange={(e) => setMark(f.n, { rep: e.target.checked })} /> {T.repL}</label>
+                    
                   </div>
                 );
               })}
@@ -456,7 +466,7 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
                     {items.map((f) => (
                       <div key={f.n} className="ck-it">
                         <div style={{ fontWeight: 600 }}>{f.n}. {isBn ? f.bn : f.en}</div>
-                        <div className="ck-ref">{ownerLabel(f)} · {st(f.n) ? (T.pills as Record<string, string>)[st(f.n)] : T.pills.unset}</div>
+                        <div className="ck-ref">{marks[f.n]?.rep ? "🔁 " : ""}{ownerLabel(f)} · {st(f.n) ? (T.pills as Record<string, string>)[st(f.n)] : T.pills.unset}</div>
                       </div>
                     ))}
                   </section>
@@ -470,7 +480,7 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
               <h2>{g.o} <span>({g.items.length})</span></h2>
               {g.items.map((f) => (
                 <div key={f.n} className="ck-it">
-                  <div style={{ fontWeight: 600 }}>{f.n}. {isBn ? f.bn : f.en}{st(f.n) === "nobody" ? " ⚠" : ""}</div>
+                  <div style={{ fontWeight: 600 }}>{f.n}. {isBn ? f.bn : f.en}{st(f.n) === "nobody" ? " ⚠" : ""}{marks[f.n]?.rep ? " 🔁" : ""}</div>
                   <div className="ck-act">{action(f)}</div>
                   {marks[f.n]?.name ? <div className="ck-conf">{T.confirmed}{marks[f.n].name}</div> : null}
                   <div className="ck-ref">{f.rule}</div>
