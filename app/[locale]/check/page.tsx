@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef, use } from "react";
 import { FIELDS } from "./fields";
 import type { Field } from "./fields";
+import { STAGES } from "./journey";
 import { BASE_CSS, Header, Footer } from "../_ui/chrome";
 
 type Mark = { status: string; name: string; note: string };
@@ -115,7 +116,7 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
   const loc: "en" | "bn" = locale === "bn" ? "bn" : "en";
   const isBn = loc === "bn";
   const [store, setStore] = useState<Store>(() => { const p = emptyProduct(); return { version: 2, currentId: p.id, products: [p], lastBackup: "" }; });
-  const [view, setView] = useState<"check" | "actions">("check");
+  const [view, setView] = useState<"check" | "actions" | "journey">("check");
   const [loaded, setLoaded] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [storageHigh, setStorageHigh] = useState(false);
@@ -318,6 +319,9 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
         pills: { nobody: "কেউ দায়িত্বে নেই", missing: "নেই", partial: "আংশিক", brand: "ব্র্যান্ডের কাছে", supplier: "সরবরাহকারীর কাছে", have: "আছে", unset: "বাকি" },
         tabCheck: "তথ্যের তালিকা",
         tabAct: "দায়িত্ব অনুযায়ী কাজের তালিকা",
+        tabJourney: "তথ্যের যাত্রা",
+        jNote: "কোন ধাপে কোন তথ্য তৈরি হয়, সেটি আমাদের অনুমান; আপনার কারখানায় ভিন্ন হতে পারে।",
+        jOpen: "বাকি",
         csv: "CSV ডাউনলোড", print: "প্রিন্ট", clear: "মুছুন", backupSave: "ব্যাকআপ ফাইল সংরক্ষণ", backupOpen: "ব্যাকআপ ফাইল খুলুন", backupNote: "ব্যাকআপ আপনার নিজের ডিভাইসে ফাইল হিসেবে সংরক্ষিত হয়; কোথাও পাঠানো হয় না।", fbText: "কিছু ভুল বা বাদ পড়েছে মনে হলে GitHub-এ জানান (বিনামূল্যের GitHub অ্যাকাউন্ট লাগবে):", fbLink: "সমস্যা জানান", prodsL: "আপনার পণ্য (এই ডিভাইসে সংরক্ষিত)", needB: "শেষ ব্যাকআপের পর পরিবর্তন হয়েছে। হারানো এড়াতে “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন।", fullB: "এই ব্রাউজারের সংরক্ষণের জায়গা প্রায় ভরে এসেছে। এখনই ব্যাকআপ নিন এবং পুরোনো পণ্য মুছুন।", sharedB: "অফিসের শেয়ার করা কম্পিউটারে কাজ শেষ হলে ব্যাকআপ নিয়ে “মুছুন” চাপুন, যাতে অন্যরা আপনার তথ্য দেখতে না পায়। ক্রেতার নাম, দাম বা গোপন তথ্য নোটে না লেখাই ভালো।", unnamed: "নামহীন পণ্য", newP: "নতুন পণ্য", dupP: "এই পণ্যের কপি", delP: "এই পণ্য মুছুন", lastB: "সর্বশেষ ব্যাকআপ: ", neverB: "এখনও ব্যাকআপ নেওয়া হয়নি", failB: "এই ব্রাউজারে সংরক্ষণ করা যাচ্ছে না। এখনই “ব্যাকআপ ফাইল সংরক্ষণ” চাপুন, নইলে তথ্য হারাতে পারেন।",
         ruleL: "নিয়ম/স্ট্যান্ডার্ড: ", ready: "প্রস্তুতি: ",
         likely: "সম্ভাব্য দায়িত্বশীল (অনুমান): ", outside: "বাইরে ফোন (অনুমান): ",
@@ -339,6 +343,9 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
         pills: { nobody: "Nobody owns", missing: "Missing", partial: "Partial", brand: "Brand only", supplier: "Supplier", have: "Have", unset: "Not marked" },
         tabCheck: "Data points",
         tabAct: "Action list by owner",
+        tabJourney: "Data journey",
+        jNote: "Which stage each data point comes from is our assumption; your factory may differ.",
+        jOpen: "open",
         csv: "Download CSV", print: "Print", clear: "Clear", backupSave: "Save backup file", backupOpen: "Open backup file", backupNote: "The backup is a file saved on your own device. It is not sent anywhere.", fbText: "Found something wrong or missing? Tell us on GitHub (needs a free GitHub account):", fbLink: "Report a problem", prodsL: "Your products (saved on this device)", needB: "You have changes since your last backup. Press “Save backup file” so you do not lose them.", fullB: "This browser’s storage is almost full. Save a backup now and delete products you no longer need.", sharedB: "On a shared office computer, save a backup and press “Clear” when you finish, so others cannot see your answers. Avoid typing buyer names, prices or secrets in the notes.", unnamed: "Unnamed product", newP: "New product", dupP: "Copy this product", delP: "Delete this product", lastB: "Last backup: ", neverB: "no backup yet", failB: "This browser cannot save your answers. Press “Save backup file” now or you may lose them.",
         ruleL: "Rule / standard: ", ready: "readiness: ",
         likely: "Likely holder (assumed): ", outside: "Outside call (assumed): ",
@@ -393,6 +400,7 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
             <div className="ck-tabs" role="group" aria-label="View">
               <button type="button" aria-pressed={view === "check"} onClick={() => setView("check")}>{T.tabCheck}</button>
               <button type="button" aria-pressed={view === "actions"} onClick={() => setView("actions")}>{T.tabAct}</button>
+              <button type="button" aria-pressed={view === "journey"} onClick={() => setView("journey")}>{T.tabJourney}</button>
             </div>
             <button type="button" className="dl-btn dl-btn-s" onClick={exportCsv}>{T.csv}</button>
             <button type="button" className="dl-btn dl-btn-s" onClick={() => window.print()}>{T.print}</button>
@@ -435,6 +443,27 @@ export default function CheckPage({ params }: { params: Promise<{ locale: string
               })}
             </section>
           ))}
+
+          {view === "journey" && (
+            <div>
+              <p className="ck-meta">{T.jNote}</p>
+              {STAGES.map((s) => {
+                const items = FIELDS.filter((f) => s.ns.indexOf(f.n) >= 0);
+                const open = items.filter((f) => st(f.n) !== "have").length;
+                return (
+                  <section key={s.key} className="ck-grp">
+                    <h2>{isBn ? s.bn : s.en} <span>({open} {T.jOpen} / {items.length})</span></h2>
+                    {items.map((f) => (
+                      <div key={f.n} className="ck-it">
+                        <div style={{ fontWeight: 600 }}>{f.n}. {isBn ? f.bn : f.en}</div>
+                        <div className="ck-ref">{ownerLabel(f)} · {st(f.n) ? (T.pills as Record<string, string>)[st(f.n)] : T.pills.unset}</div>
+                      </div>
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
+          )}
 
           {view === "actions" && (groups.length === 0 ? <p className="ck-empty">{T.empty}</p> : groups.map((g) => (
             <section key={g.o} className="ck-grp">
