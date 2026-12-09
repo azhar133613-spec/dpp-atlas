@@ -28,6 +28,7 @@ Small text edits can go straight to `main`, but still run `npm run build` first.
 | Rules page rows | `app/[locale]/rules/page.tsx` |
 | Rules page links | `app/[locale]/rules/links.ts` (only add links you have opened yourself) |
 | Data Check questions | `app/[locale]/check/fields.ts` (never renumber or reuse a question number `n`) |
+| Data journey stages | `app/[locale]/check/journey.ts` (which stage each data point comes from is an assumption; every number must exist in `fields.ts`) |
 | Glossary terms | `app/[locale]/glossary/page.tsx` |
 | Updates feed | `app/[locale]/updates/` (reads the European Commission news source) |
 | Source watcher | `.github/workflows/watch-sources.yml` and `watch/` |
@@ -36,6 +37,8 @@ Small text edits can go straight to `main`, but still run `npm run build` first.
 ## Saved answers
 
 Answers are stored in the visitor's own browser, not on a server. The storage keys are `dpp_check_v2` (current) and `dpp_check_v1` (older, never deleted). Do not change how these are read or written without testing the move from old data, and keep the "save a backup file" feature working.
+
+Each answer holds a status, a name, a note and an optional "asked more than once" tick (`rep`). Optional fields must stay optional so old saved answers and old backup files keep opening.
 
 ## Content rules
 
