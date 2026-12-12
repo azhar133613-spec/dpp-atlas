@@ -29,6 +29,8 @@ Small text edits can go straight to `main`, but still run `npm run build` first.
 | Rules page links | `app/[locale]/rules/links.ts` (only add links you have opened yourself) |
 | Data Check questions | `app/[locale]/check/fields.ts` (never renumber or reuse a question number `n`) |
 | Data journey stages | `app/[locale]/check/journey.ts` (which stage each data point comes from is an assumption; every number must exist in `fields.ts`) |
+| Supplier request sheet | `app/[locale]/supplier/page.tsx` (read-only; groups saved answers by outside contact; list it in `sitemap.ts` and `sw.js`) |
+| Items 56 to 59 | Added from a comparison with the JRC textile study (May 2026), summary only; check their wording against the PDF before relying on them |
 | Glossary terms | `app/[locale]/glossary/page.tsx` |
 | Updates feed | `app/[locale]/updates/` (reads the European Commission news source) |
 | Source watcher | `.github/workflows/watch-sources.yml` and `watch/` |
