@@ -840,3 +840,35 @@ export const GOV: Field[] = [
  }
 ];
 FIELDS.push(...GOV);
+export const JRCADD: Field[] = [
+  {
+    n: 56, cat: 'Data governance and buyer readiness', en: 'You know which other company (importer, EU representative, fulfilment centre) is responsible for the product on the EU market, and have its details', bn: 'ইইউ বাজারে পণ্যের জন্য দায়ী অন্য কোম্পানি (আমদানিকারক, ইইউ প্রতিনিধি, ফুলফিলমেন্ট সেন্টার) কে তা জানেন এবং তাদের তথ্য আছে',
+    gran: 'Company', ready: "Not assessed (added from JRC comparison)", source: 'Buyer communication (ASSUMPTION)',
+    ownerEn: 'Admin-Commercial', ownerBn: 'অ্যাডমিন-কমার্শিয়াল', outEn: 'Buyer, importer', outBn: 'বায়ার, আমদানিকারক',
+    ref: "JRC textile DPP study, May 2026 (summary only)",
+    rule: "Added because the JRC study (13 May 2026) appears to cover this; exact fields not yet checked against the PDF. Not a legal requirement."
+  },
+  {
+    n: 57, cat: 'Other EU law', en: 'You can show proof of organic content (certificate and transaction certificate) for each batch where an organic claim is made', bn: 'অর্গানিক দাবি থাকলে প্রতিটি ব্যাচের জন্য অর্গানিক কনটেন্টের প্রমাণ (সনদ ও ট্রানজ্যাকশন সনদ) দেখাতে পারেন',
+    gran: 'Batch', ready: "Not assessed (added from JRC comparison)", source: 'Certificates, transaction certificates (ASSUMPTION)',
+    ownerEn: 'Sourcing', ownerBn: 'সোর্সিং', outEn: 'Certifier, fibre supplier', outBn: 'সনদদাতা, ফাইবার সরবরাহকারী',
+    ref: "JRC textile DPP study, May 2026 (summary only)",
+    rule: "Added because the JRC study (13 May 2026) appears to cover this; exact fields not yet checked against the PDF. Not a legal requirement."
+  },
+  {
+    n: 58, cat: 'Circularity', en: 'You hold information on how recyclable the product is and what it is based on (test or calculation)', bn: 'পণ্যটি কতটা রিসাইকেলযোগ্য এবং তার ভিত্তি কী (পরীক্ষা বা হিসাব) সেই তথ্য আপনার কাছে আছে',
+    gran: 'Model', ready: "Not assessed (added from JRC comparison)", source: 'Test reports, buyer design brief (ASSUMPTION)',
+    ownerEn: 'Compliance', ownerBn: 'কমপ্লায়েন্স', outEn: 'Brand, third-party lab', outBn: 'ব্র্যান্ড, তৃতীয় পক্ষের ল্যাব',
+    ref: "JRC textile DPP study, May 2026 (summary only)",
+    rule: "Added because the JRC study (13 May 2026) appears to cover this; exact fields not yet checked against the PDF. Not a legal requirement."
+  },
+  {
+    n: 59, cat: 'Data governance and buyer readiness', en: 'You know which user groups (buyer, customs, repairer, recycler, authorities) may see which data, and who decides this', bn: 'কোন ব্যবহারকারী গোষ্ঠী (বায়ার, কাস্টমস, মেরামতকারী, রিসাইকলার, কর্তৃপক্ষ) কোন তথ্য দেখতে পারবে এবং কে তা ঠিক করে, তা জানেন',
+    gran: 'Company', ready: "Not assessed (added from JRC comparison)", source: 'Contracts, buyer instructions (ASSUMPTION)',
+    ownerEn: 'Compliance', ownerBn: 'কমপ্লায়েন্স', outEn: 'Buyer, legal adviser', outBn: 'বায়ার, আইনজীবী',
+    ref: "JRC textile DPP study, May 2026 (summary only)",
+    rule: "Added because the JRC study (13 May 2026) appears to cover this; exact fields not yet checked against the PDF. Not a legal requirement."
+  },
+];
+FIELDS.push(...JRCADD);
+
